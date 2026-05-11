@@ -1,0 +1,13 @@
+{
+  "Servers": {
+    "1": {
+      "Name": "Crime Analytics Postgres",
+      "Group": "Servers",
+      "Host": "postgres",
+      "Port": 5432,
+      "MaintenanceDB": "crime_analytics",
+      "Username": "crime_admin",
+      "SSLMode": "prefer"
+    }
+  }
+}

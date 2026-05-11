@@ -1,0 +1,125 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@import url('https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,300;0,400;0,500;1,400&family=Instrument+Sans:ital,wdth,wght@0,75..100,400..700;1,75..100,400..500&display=swap');
+
+:root {
+  /* Core palette */
+  --color-bg:          #0d0f12;
+  --color-bg-raised:   #141619;
+  --color-bg-elevated: #1a1d21;
+  --color-border:      #272c33;
+  --color-border-dim:  #1e2126;
+
+  /* Text */
+  --color-text:        #dde1e6;
+  --color-text-muted:  #8a939e;
+  --color-text-dim:    #5a6370;
+
+  /* Accents */
+  --color-oxblood:     #8B1A1A;
+  --color-oxblood-dim: #5c0000;
+  --color-ember:       #D97706;
+  --color-ember-dim:   #92400e;
+  --color-teal:        #1a8c8c;
+  --color-teal-dim:    #0a4f4f;
+
+  /* Severity */
+  --sev-critical:      #a52020;
+  --sev-high:          #D97706;
+  --sev-medium:        #b45309;
+  --sev-low:           #1a8c8c;
+
+  /* Sidebar width */
+  --sidebar-w:         56px;
+  --sidebar-w-open:    220px;
+}
+
+/* Base reset */
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-instrument), 'Helvetica Neue', sans-serif;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+/* Tabular numerals for all data displays */
+.tnum {
+  font-feature-settings: "tnum" 1, "lnum" 1;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Scrollbar styling */
+::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #272c33;
+  border-radius: 2px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #3a4149;
+}
+
+/* Letter-spacing utilities for small caps labels */
+.label-caps {
+  font-size: 0.65rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+/* Severity color utilities */
+.sev-critical { color: var(--sev-critical); }
+.sev-high     { color: var(--sev-high); }
+.sev-medium   { color: var(--sev-medium); }
+.sev-low      { color: var(--sev-low); }
+
+/* Grid container */
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  gap: 16px;
+}
+
+/* Fade-up stagger delays */
+.stagger-1 { animation-delay: 0ms; }
+.stagger-2 { animation-delay: 40ms; }
+.stagger-3 { animation-delay: 80ms; }
+.stagger-4 { animation-delay: 120ms; }
+.stagger-5 { animation-delay: 160ms; }
+.stagger-6 { animation-delay: 200ms; }
+
+/* Leaflet reset to work with dark theme */
+.leaflet-container {
+  background: #0d0f12;
+  font-family: var(--font-instrument), sans-serif;
+}
+
+/* Chart tooltip overrides */
+.recharts-tooltip-wrapper .recharts-default-tooltip {
+  background: #1a1d21 !important;
+  border: 1px solid #272c33 !important;
+  border-radius: 4px !important;
+  padding: 8px 12px !important;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.5) !important;
+}

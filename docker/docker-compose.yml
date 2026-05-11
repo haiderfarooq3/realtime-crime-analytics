@@ -1,0 +1,303 @@
+services:
+  zookeeper:
+    image: bitnamilegacy/zookeeper:3.9
+    container_name: crime-zookeeper
+    environment:
+      - ALLOW_ANONYMOUS_LOGIN=yes
+      - ZOO_PORT_NUMBER=2181
+    ports:
+      - "2181:2181"
+    networks: [crime_net]
+    healthcheck:
+      test: ["CMD", "zkServer.sh", "status"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+
+  kafka:
+    image: bitnamilegacy/kafka:3.7
+    container_name: crime-kafka
+    depends_on:
+      zookeeper:
+        condition: service_healthy
+    environment:
+      - KAFKA_CFG_ZOOKEEPER_CONNECT=zookeeper:2181
+      - KAFKA_CFG_LISTENERS=PLAINTEXT://:9092,PLAINTEXT_HOST://:29092
+      - KAFKA_CFG_ADVERTISED_LISTENERS=PLAINTEXT://kafka:9092,PLAINTEXT_HOST://localhost:29092
+      - KAFKA_CFG_LISTENER_SECURITY_PROTOCOL_MAP=PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      - KAFKA_CFG_INTER_BROKER_LISTENER_NAME=PLAINTEXT
+      - ALLOW_PLAINTEXT_LISTENER=yes
+      - KAFKA_CFG_AUTO_CREATE_TOPICS_ENABLE=true
+    ports:
+      - "9092:9092"
+      - "29092:29092"
+    networks: [crime_net]
+    healthcheck:
+      test: ["CMD-SHELL", "kafka-topics.sh --bootstrap-server localhost:9092 --list || exit 1"]
+      interval: 20s
+      timeout: 10s
+      retries: 5
+    volumes:
+      - kafka_data:/bitnami/kafka
+
+  postgres:
+    image: postgres:15-alpine
+    container_name: crime-postgres
+    environment:
+      - POSTGRES_DB=crime_analytics
+      - POSTGRES_USER=crime_admin
+      - POSTGRES_PASSWORD=crime_pass
+    ports:
+      - "5432:5432"
+    networks: [crime_net]
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ../db/postgres_init.sql:/docker-entrypoint-initdb.d/01_postgres_init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U crime_admin -d crime_analytics"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  mongo:
+    image: mongo:6
+    container_name: crime-mongo
+    ports:
+      - "27017:27017"
+    networks: [crime_net]
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.runCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  mongo-init:
+    # one-shot init container to create indexes/TTL after mongo is healthy
+    image: python:3.11-slim
+    container_name: crime-mongo-init
+    depends_on:
+      mongo:
+        condition: service_healthy
+    networks: [crime_net]
+    volumes:
+      - ../db:/db:ro
+      - ../config:/config:ro
+    command: >
+      sh -c "pip install pymongo pyyaml && python /db/mongo_setup.py --config /config/config.yaml"
+    restart: "no"
+
+  spark-master:
+    # Built from spark.Dockerfile so pyyaml/psycopg2-binary/pymongo/kafka-python
+    # are present for our PySpark batch jobs.
+    build:
+      context: ..
+      dockerfile: docker/spark.Dockerfile
+    image: crime-spark:3.5
+    container_name: crime-spark-master
+    environment:
+      - SPARK_MODE=master
+      - SPARK_RPC_AUTHENTICATION_ENABLED=no
+      - SPARK_RPC_ENCRYPTION_ENABLED=no
+      - SPARK_LOCAL_STORAGE_ENCRYPTION_ENABLED=no
+      - SPARK_SSL_ENABLED=no
+      - PYTHONPATH=/app
+    ports:
+      - "8080:8080"   # Spark master UI
+      - "7077:7077"   # Spark master RPC
+    networks: [crime_net]
+    volumes:
+      - ../:/app:rw
+
+  spark-worker:
+    # Same image as spark-master; the build block here lets `docker compose
+    # up spark-worker` (without spark-master) build the image on demand.
+    build:
+      context: ..
+      dockerfile: docker/spark.Dockerfile
+    image: crime-spark:3.5
+    container_name: crime-spark-worker
+    depends_on:
+      - spark-master
+    environment:
+      - SPARK_MODE=worker
+      - SPARK_MASTER_URL=spark://spark-master:7077
+      - SPARK_WORKER_MEMORY=4G
+      - SPARK_WORKER_CORES=2
+      - SPARK_RPC_AUTHENTICATION_ENABLED=no
+      - SPARK_RPC_ENCRYPTION_ENABLED=no
+      - SPARK_LOCAL_STORAGE_ENCRYPTION_ENABLED=no
+      - SPARK_SSL_ENABLED=no
+      - PYTHONPATH=/app
+    ports:
+      - "8081:8081"   # worker UI
+    networks: [crime_net]
+    volumes:
+      - ../:/app:rw
+
+  storm-nimbus:
+    image: storm:2.4.0
+    platform: linux/amd64
+    container_name: crime-storm-nimbus
+    command: storm nimbus
+    depends_on:
+      zookeeper:
+        condition: service_healthy
+    environment:
+      - STORM_ZOOKEEPER_SERVERS=zookeeper
+    ports:
+      - "6627:6627"
+    networks:
+      crime_net:
+        aliases:
+          - nimbus
+    restart: on-failure
+
+  storm-supervisor:
+    image: storm:2.4.0
+    platform: linux/amd64
+    container_name: crime-storm-supervisor
+    command: storm supervisor
+    depends_on:
+      - storm-nimbus
+    environment:
+      - STORM_ZOOKEEPER_SERVERS=zookeeper
+      - STORM_NIMBUS_HOSTS=storm-nimbus
+    networks: [crime_net]
+    restart: on-failure
+
+  storm-ui:
+    image: storm:2.4.0
+    platform: linux/amd64
+    container_name: crime-storm-ui
+    command: storm ui
+    depends_on:
+      - storm-nimbus
+    environment:
+      - STORM_ZOOKEEPER_SERVERS=zookeeper
+      - STORM_NIMBUS_HOSTS=storm-nimbus
+    ports:
+      - "8088:8080"   # Storm UI (host:8088 -> container:8080)
+    networks: [crime_net]
+    restart: on-failure
+
+  crime-storm-runner:
+    # Python topology runner that actually processes Kafka events via our storm/ package
+    build:
+      context: ..
+      dockerfile: docker/storm-runner.Dockerfile
+    container_name: crime-storm-runner
+    depends_on:
+      kafka:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      mongo:
+        condition: service_healthy
+    networks: [crime_net]
+    volumes:
+      - ../:/app:rw
+    environment:
+      - PYTHONUNBUFFERED=1
+      - CONFIG_PATH=/app/config/config.yaml
+    command: python -m storm.runner
+
+  crime-kafka-producer:
+    build:
+      context: ..
+      dockerfile: docker/kafka-producer.Dockerfile
+    container_name: crime-kafka-producer
+    depends_on:
+      kafka:
+        condition: service_healthy
+    networks: [crime_net]
+    volumes:
+      - ../:/app:rw
+    environment:
+      - PYTHONUNBUFFERED=1
+      - CONFIG_PATH=/app/config/config.yaml
+    command: python kafka_app/producer.py --config /app/config/config.yaml
+    restart: on-failure
+
+  dashboard:
+    build:
+      context: ..
+      dockerfile: docker/dashboard.Dockerfile
+    container_name: crime-dashboard
+    depends_on:
+      - postgres
+      - mongo
+    networks: [crime_net]
+    ports:
+      - "3000:3000"   # Next.js production server
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      - HOSTNAME=0.0.0.0
+      - DATABASE_URL=postgresql://crime_admin:crime_pass@postgres:5432/crime_analytics
+      - MONGODB_URI=mongodb://mongo:27017/crime_analytics
+      - NEXT_TELEMETRY_DISABLED=1
+    restart: on-failure
+
+  kafka-ui:
+    image: provectuslabs/kafka-ui:latest
+    container_name: crime-kafka-ui
+    depends_on:
+      kafka:
+        condition: service_healthy
+    ports:
+      - "8090:8080"
+    networks: [crime_net]
+    environment:
+      - KAFKA_CLUSTERS_0_NAME=crime-cluster
+      - KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS=kafka:9092
+      - KAFKA_CLUSTERS_0_ZOOKEEPER=zookeeper:2181
+      - DYNAMIC_CONFIG_ENABLED=true
+    restart: on-failure
+
+  mongo-express:
+    image: mongo-express:1.0.2
+    container_name: crime-mongo-express
+    depends_on:
+      mongo:
+        condition: service_healthy
+    ports:
+      - "8091:8081"
+    networks: [crime_net]
+    environment:
+      - ME_CONFIG_MONGODB_SERVER=mongo
+      - ME_CONFIG_MONGODB_PORT=27017
+      - ME_CONFIG_BASICAUTH_USERNAME=admin
+      - ME_CONFIG_BASICAUTH_PASSWORD=admin
+      - ME_CONFIG_OPTIONS_EDITORTHEME=ambiance
+    restart: on-failure
+
+  pgadmin:
+    image: dpage/pgadmin4:8
+    container_name: crime-pgadmin
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "8092:80"
+    networks: [crime_net]
+    environment:
+      - PGADMIN_DEFAULT_EMAIL=admin@example.com
+      - PGADMIN_DEFAULT_PASSWORD=admin
+      - PGADMIN_CONFIG_SERVER_MODE=False
+      - PGADMIN_CONFIG_MASTER_PASSWORD_REQUIRED=False
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+      - ./pgadmin-servers.json:/pgadmin4/servers.json:ro
+    restart: on-failure
+
+networks:
+  crime_net:
+    driver: bridge
+
+volumes:
+  kafka_data:
+  postgres_data:
+  mongo_data:
+  pgadmin_data:

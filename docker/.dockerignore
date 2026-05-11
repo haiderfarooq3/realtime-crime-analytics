@@ -1,0 +1,8 @@
+node_modules
+.next
+.git
+data/raw/*.csv
+__pycache__
+*.pyc
+.venv
+venv

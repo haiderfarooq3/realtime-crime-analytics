@@ -1,0 +1,129 @@
+# Real-Time Crime Analytics & Intelligent Alert System
+# All runtime configuration lives here.
+# Override at runtime via environment variables (see scripts/run_*.sh).
+
+app:
+  name: crime-analytics
+  environment: dev          # dev | staging | prod
+  log_level: INFO
+
+data:
+  raw_path: /app/data/raw
+  crimes_csv: /app/data/raw/crimes.csv
+  arrests_csv: /app/data/raw/arrests.csv
+  police_stations_csv: /app/data/raw/police_stations.csv
+  violence_csv: /app/data/raw/violence.csv
+  sex_offenders_csv: /app/data/raw/sex_offenders.csv
+  sample_dir: /app/data/sample/
+
+kafka:
+  bootstrap_servers: kafka:9092
+  client_id: crime-analytics
+  crime_events_topic: crime_events
+  alert_topic: crime_alerts           # preserved from existing config
+  alerts_topic: crime_alerts          # canonical key per architecture
+  consumer_group: storm-topology-group  # preserved from existing config
+  auto_offset_reset: latest
+  producer:
+    rate_per_second: 1.0              # configurable replay rate
+    log_every_n: 100
+    acks: all
+    retries: 3
+    linger_ms: 10
+  consumer:
+    group_id: storm-topology
+    auto_offset_reset: latest
+    enable_auto_commit: true
+    session_timeout_ms: 15000
+
+storm:
+  window:
+    size_seconds: 300                 # 5-minute sliding window
+    slide_seconds: 60                 # emit per-district counts every 60s
+    grace_seconds: 30                 # preserved: late-arrival grace period
+  anomaly:
+    absolute_threshold: 50            # any window count > 50 fires an alert
+    relative_threshold: 1.5           # OR window count > 1.5 * baseline
+    baseline_threshold: 10            # preserved from existing config
+    baseline_window_seconds: 1800     # 30-min rolling baseline
+    min_samples_for_baseline: 5       # don't fire until baseline is stable
+  severity:
+    low: 1.0
+    medium: 1.5
+    high: 2.0
+    critical: 3.0
+  max_recent_events: 10               # preserved from existing config
+  parallelism:
+    parse: 2
+    parse_bolt: 2                     # preserved alias
+    district: 2
+    district_bolt: 2                  # preserved alias
+    window: 1
+    window_bolt: 1                    # preserved alias
+    anomaly: 1
+    anomaly_bolt: 1                   # preserved alias
+    alert: 1
+    alert_bolt: 1                     # preserved alias
+  dead_letter_log_path: /app/storm/dead_letter.log
+
+spark:
+  master: local[*]                    # override to spark://spark-master:7077 in compose
+  app_name: CrimeAnalyticsBatch
+  log_level: WARN                     # preserved from existing config
+  jars:
+    - org.postgresql:postgresql:42.7.3
+    - org.mongodb.spark:mongo-spark-connector_2.12:10.3.0
+  executor_memory: 2g
+  driver_memory: 2g
+  shuffle_partitions: 8
+  timezone: America/Chicago
+  kmeans:                             # preserved from existing config (also under ml:)
+    k: 10
+    max_iterations: 50
+    seed: 42
+
+ml:
+  kmeans:
+    k: 10
+    max_iter: 50
+    seed: 42
+  hotspot_assignments_sample_size: 5000
+
+postgres:
+  host: postgres
+  port: 5432
+  database: crime_analytics
+  user: crime_admin
+  password: crime_pass
+  jdbc_url: jdbc:postgresql://postgres:5432/crime_analytics
+  alerts_table: alerts
+  trends_table: crime_trends
+  arrest_rates_table: arrest_rates
+  violence_summary_table: violence_summary
+  sex_offender_density_table: sex_offender_density
+  hotspots_table: hotspots
+  correlations_table: correlations
+
+mongo:
+  uri: mongodb://mongo:27017
+  host: mongo
+  port: 27017
+  database: crime_analytics
+  alert_logs_collection: alert_logs
+  raw_events_collection: raw_events
+  correlations_full_collection: correlations_full
+  raw_events_ttl_seconds: 86400
+  # legacy aliases (kept for backwards compatibility with code paths
+  # that may still reference these keys; canonical keys above)
+  alert_collection: alert_logs
+  events_collection: raw_events
+  ttl_seconds: 86400
+
+dashboard:
+  port: 3000
+  refresh_interval_ms: 5000
+  api_base_url: http://localhost:3000
+
+logging:
+  level: INFO
+  format: "%(asctime)s [%(name)s] %(levelname)s: %(message)s"

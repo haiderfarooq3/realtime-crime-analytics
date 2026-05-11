@@ -1,0 +1,54 @@
+Chicago Open Data Portal — Dataset Manifest
+Generated: 2026-04-28T03:00:00Z
+Total logical records: 203,950
+Total file size: 66.20 MB
+======================================================================
+NOTE: Row counts below are LOGICAL CSV record counts (using csv.reader),
+NOT line counts. Some cells (e.g. LOCATION) contain embedded newlines
+which would inflate `wc -l` output. The figures here are authoritative.
+======================================================================
+
+Dataset   : crimes
+Filename  : crimes.csv
+Rows      : 100,000        (years 2025–2026, sorted by date DESC)
+Size      : 27.62 MB
+Endpoint  : https://data.cityofchicago.org/resource/ijzp-q8t2.csv
+Filter    : year>=2022
+Pages     : 2 × 50,000
+
+Dataset   : arrests
+Filename  : arrests.csv
+Rows      : 50,000
+Size      : 15.85 MB
+Endpoint  : https://data.cityofchicago.org/resource/dpt3-jri9.csv
+Filter    : none (sorted by arrest_date DESC)
+Pages     : 1 × 50,000
+
+Dataset   : violence
+Filename  : violence.csv
+Rows      : 50,000
+Size      : 22.40 MB
+Endpoint  : https://data.cityofchicago.org/resource/gumc-mgzr.csv
+Filter    : none (sorted by date DESC)
+Pages     : 1 × 50,000
+
+Dataset   : sex_offenders
+Filename  : sex_offenders.csv
+Rows      : 3,977            (full active registry — no truncation)
+Size      : 0.33 MB
+Endpoint  : https://data.cityofchicago.org/resource/vc9r-bqvy.csv
+Filter    : none
+
+Dataset   : police_stations
+Filename  : police_stations.csv
+Rows      : 23               (full Chicago police district inventory)
+Size      : 0.01 MB
+Endpoint  : https://data.cityofchicago.org/resource/z8bn-74gv.csv
+Filter    : none
+
+PDF minimum-row requirements:
+  Crime ≥ 50,000 ✓ (100,000)
+  Arrests ≥ 10,000 ✓ (50,000)
+  Violence ≥ 10,000 ✓ (50,000)
+  Sex Offenders: full active registry (3,977)
+  Police Stations: 23 (all Chicago districts)

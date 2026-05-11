@@ -1,0 +1,81 @@
+# ── Python ────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg
+*.egg-info/
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+dist/
+build/
+
+# ── Node / Next.js ────────────────────────────────────────────
+node_modules/
+.next/
+out/
+.turbo/
+.vercel/
+next-env.d.ts
+*.tsbuildinfo
+.pnpm-store/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# ── Editors / IDE ─────────────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.history/
+
+# ── OS noise ──────────────────────────────────────────────────
+.DS_Store
+.AppleDouble
+.LSOverride
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# ── Secrets / Env ─────────────────────────────────────────────
+.env
+.env.local
+.env.*.local
+dashboard/.env.local
+*.pem
+*.key
+
+# ── Data (large, regenerable via scripts/download_data.py) ────
+data/raw/*.csv
+data/raw/*.partial
+!data/raw/MANIFEST.txt
+
+# ── Logs ──────────────────────────────────────────────────────
+*.log
+storm/dead_letter.log
+
+# ── Demo artifacts (large, intermediate, regenerable) ─────────
+demo/*.mov
+demo/frames/
+demo/work/
+demo/final_frames/
+demo/dash_shots/old_headless/
+
+# ── AI / Agent tooling (personal) ─────────────────────────────
+.claude/
+.cursorignore
+.aider*
+.omc/
+CLAUDE.md
+AGENTS.md
+GEMINI.md
+.continue/

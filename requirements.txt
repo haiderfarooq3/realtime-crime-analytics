@@ -1,0 +1,22 @@
+# Spark batch layer
+pyspark>=3.5.0,<3.6
+numpy>=1.26
+pandas>=2.1            # only for any helper scripts; Spark code shouldn't depend on it
+
+# Kafka producer
+kafka-python>=2.0.2
+
+# Storm runner
+psycopg2-binary>=2.9.9
+pymongo>=4.5
+
+# Common
+PyYAML>=6.0
+python-dateutil>=2.8
+
+# Dashboard is a standalone Next.js (TSX) app under dashboard/ — see dashboard/package.json
+# (No Python dashboard dependencies.)
+
+# Dev / testing
+pytest>=8.0
+pytest-mock>=3.12

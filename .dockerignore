@@ -1,0 +1,47 @@
+# .dockerignore at the project root — applied to ALL Dockerfile builds whose
+# context: is the project root (storm-runner, kafka-producer, dashboard,
+# spark, mongo-init).
+#
+# Keep this list short enough to be obvious; over-aggressive ignoring breaks
+# COPY directives in Dockerfiles.
+
+# ── Node / Next.js ────────────────────────────────────────────
+node_modules
+.next
+out
+dashboard/node_modules
+dashboard/.next
+
+# ── Python ────────────────────────────────────────────────────
+__pycache__
+*.pyc
+*.pyo
+.venv
+venv
+.pytest_cache
+.mypy_cache
+.ruff_cache
+
+# ── Git / IDE ─────────────────────────────────────────────────
+.git
+.gitignore
+.idea
+.vscode
+*.swp
+
+# ── Generated data — large, regenerable via scripts/download_data.py ──
+data/raw/*.csv
+data/raw/*.partial
+
+# ── Logs ──────────────────────────────────────────────────────
+*.log
+storm/dead_letter.log
+
+# ── Local secrets ─────────────────────────────────────────────
+.env
+.env.local
+dashboard/.env.local
+
+# ── OS noise ──────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
